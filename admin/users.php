@@ -11,15 +11,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_id'])) {
     if ($tid == 1) {
         $msg = 'Cannot suspend the protected admin account.';
     } else {
-       $stmt = $db->prepare("SELECT status FROM users WHERE id = ?");
-$stmt->bind_param('i', $tid);
-$stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
+        $stmt = $db->prepare("SELECT status FROM users WHERE id = ?");
+        $stmt->bind_param('i', $tid);
+        $stmt->execute();
+        $user = $stmt->get_result()->fetch_assoc();
         if ($user) {
             $newStatus = ($user['status'] === 'active') ? 'suspended' : 'active';
             $stmt = $db->prepare("UPDATE users SET status = ? WHERE id = ?");
             $stmt->bind_param('si', $newStatus, $tid);
             $stmt->execute();
+            auditLog('UPDATE', 'User', "Changed status of user #{$tid} to {$newStatus}");
             $msg = "User status updated to {$newStatus}";
         }
     }

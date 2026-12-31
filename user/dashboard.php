@@ -8,7 +8,6 @@ auditLog('VIEW', 'Dashboard', 'Viewed user dashboard');
 $db = getDB();
 $uid = $_SESSION['uid'];
 
-// Real statistics
 $total = $db->prepare("SELECT COUNT(*) AS c FROM reports WHERE user_id = ?");
 $total->bind_param('i', $uid);
 $total->execute();
@@ -28,8 +27,6 @@ $resolved = $db->prepare("SELECT COUNT(*) AS c FROM reports WHERE user_id = ? AN
 $resolved->bind_param('i', $uid);
 $resolved->execute();
 $resolved = $resolved->get_result()->fetch_assoc()['c'];
-
-// Recent reports with category and analyst name
 
 $reports = $db->prepare("
     SELECT r.*, c.name AS cat_name, u.full_name AS aname
@@ -131,7 +128,7 @@ sidebar('user', 'dashboard');
                             <td><?= statusBadge($report['status']) ?></td>
                             <td style="font-size:12px;color:var(--mu)"><?= e($report['aname'] ?? 'Unassigned') ?></td>
                             <td style="font-size:12px;color:var(--mu)"><?= e(substr($report['created_at'], 0, 10)) ?></td>
-                           <td><a href="<?= BASE_URL ?>/user/view-report.php?id=<?= (int) $report['id'] ?>" class="btn btn-gy btn-sm">View</a></td>
+                            <td><a href="<?= BASE_URL ?>/user/view-report.php?id=<?= (int) $report['id'] ?>" class="btn btn-gy btn-sm">View</a></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>

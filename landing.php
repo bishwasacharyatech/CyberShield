@@ -7,12 +7,12 @@ if (!empty($_SESSION['uid'])) {
     exit;
 }
 
-// Get some stats for the landing page
+// Public stats for the landing page
 $db = getDB();
 $totalReports = $db->query("SELECT COUNT(*) AS c FROM reports")->fetch_assoc()['c'] ?? 0;
-$totalUsers = $db->query("SELECT COUNT(*) AS c FROM users")->fetch_assoc()['c'] ?? 0;
-$resolved = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status = 'Resolved' OR status = 'Closed'")->fetch_assoc()['c'] ?? 0;
-$pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('Resolved','Closed')")->fetch_assoc()['c'] ?? 0;
+$totalUsers   = $db->query("SELECT COUNT(*) AS c FROM users")->fetch_assoc()['c'] ?? 0;
+$resolved     = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status IN ('Resolved','Closed')")->fetch_assoc()['c'] ?? 0;
+$pending      = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('Resolved','Closed')")->fetch_assoc()['c'] ?? 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -22,13 +22,10 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CyberShield – Cybercrime Complaint System</title>
     <link rel="stylesheet" href="<?= BASE_URL ?>/assets/style.css">
+    <script src="<?= BASE_URL ?>/assets/theme.js"></script>
     <style>
-        /* ─── Only custom styles not in style.css ─── */
-        html {
-            scroll-behavior: smooth;
-        }
+        html { scroll-behavior: smooth; }
 
-        /* Second nav row */
         .nav-row {
             display: flex;
             align-items: center;
@@ -40,24 +37,15 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             color: var(--mu);
             background: var(--bg);
         }
+        .nav-row a { color: var(--mu); transition: color 0.2s; }
+        .nav-row a:hover { color: var(--wh); }
 
-        .nav-row a {
-            color: var(--mu);
-            transition: color 0.2s;
-        }
-
-        .nav-row a:hover {
-            color: var(--wh);
-        }
-
-        /* Complaint cards – existing style */
         .complaint-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             gap: 16px;
             margin-top: 16px;
         }
-
         .complaint-card {
             background: var(--bg3);
             border: 1px solid var(--bd);
@@ -65,25 +53,10 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             padding: 16px;
             text-align: center;
         }
+        .complaint-card .icon { font-size: 2.2rem; margin-bottom: 4px; }
+        .complaint-card h4 { color: var(--wh); font-size: 0.95rem; margin-bottom: 4px; }
+        .complaint-card p { font-size: 0.8rem; color: var(--mu); line-height: 1.4; }
 
-        .complaint-card .icon {
-            font-size: 2.2rem;
-            margin-bottom: 4px;
-        }
-
-        .complaint-card h4 {
-            color: var(--wh);
-            font-size: 0.95rem;
-            margin-bottom: 4px;
-        }
-
-        .complaint-card p {
-            font-size: 0.8rem;
-            color: var(--mu);
-            line-height: 1.4;
-        }
-
-        /* Stats grid – uses .card from global CSS */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -92,122 +65,77 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             margin: 0 auto 20px;
             padding: 0 20px;
         }
-
-        .stats-grid .card {
-            text-align: center;
-            padding: 16px 12px;
-        }
-
-        .stats-grid .number {
-            font-size: 2rem;
-            font-weight: 800;
-            line-height: 1.2;
-        }
-
-        .stats-grid .number.cy {
-            color: var(--cy);
-        }
-
-        .stats-grid .number.gr {
-            color: var(--gr);
-        }
-
-        .stats-grid .number.am {
-            color: var(--am);
-        }
-
-        .stats-grid .number.pu {
-            color: var(--pu);
-        }
-
+        .stats-grid .card { text-align: center; padding: 16px 12px; }
+        .stats-grid .number { font-size: 2rem; font-weight: 800; line-height: 1.2; }
+        .stats-grid .number.cy { color: var(--cy); }
+        .stats-grid .number.gr { color: var(--gr); }
+        .stats-grid .number.am { color: var(--am); }
+        .stats-grid .number.pu { color: var(--pu); }
         .stats-grid .label {
-            font-size: 0.7rem;
-            color: var(--mu);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-top: 4px;
+            font-size: 0.7rem; color: var(--mu);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-top: 4px;
         }
 
-        /* FAQ toggle */
-        .faq-item {
-            border-bottom: 1px solid var(--bd);
-            padding: 16px 0;
-        }
-
-        .faq-item:last-child {
-            border-bottom: none;
-        }
-
+        .faq-item { border-bottom: 1px solid var(--bd); padding: 16px 0; }
+        .faq-item:last-child { border-bottom: none; }
         .faq-item h3 {
-            font-size: 1.05rem;
-            color: var(--wh);
-            font-weight: 600;
-            cursor: pointer;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            user-select: none;
+            font-size: 1.05rem; color: var(--wh); font-weight: 600;
+            cursor: pointer; display: flex; justify-content: space-between;
+            align-items: center; user-select: none;
         }
-
         .faq-item h3::after {
-            content: "▼";
-            font-size: 0.8rem;
-            color: var(--mu);
+            content: "▼"; font-size: 0.8rem; color: var(--mu);
             transition: transform 0.3s;
         }
-
-        .faq-item.active h3::after {
-            transform: rotate(180deg);
-        }
-
+        .faq-item.active h3::after { transform: rotate(180deg); }
         .faq-item .answer {
-            max-height: 0;
-            overflow: hidden;
+            max-height: 0; overflow: hidden;
             transition: max-height 0.3s ease;
-            color: var(--mu);
-            font-size: 0.95rem;
-            padding-top: 0;
+            color: var(--mu); font-size: 0.95rem; padding-top: 0;
         }
+        .faq-item.active .answer { max-height: 200px; padding-top: 8px; }
 
-        .faq-item.active .answer {
-            max-height: 200px;
-            padding-top: 8px;
+        .cta-section {
+            background: var(--bg3);
+            border: 1px solid var(--bd);
+            border-radius: 12px;
+            padding: 30px 24px;
+            text-align: center;
+            margin: 30px 0;
         }
+        .cta-section h2 { color: var(--wh); font-size: 1.5rem; margin-bottom: 8px; }
+        .cta-section p { color: var(--mu); margin-bottom: 18px; }
 
         @media (max-width: 480px) {
-            .nav-row {
-                gap: 12px;
-                font-size: 0.8rem;
-                flex-wrap: wrap;
-            }
-
-            .complaint-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .stats-grid {
-                grid-template-columns: 1fr 1fr;
-            }
+            .nav-row { gap: 12px; font-size: 0.8rem; flex-wrap: wrap; }
+            .complaint-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr 1fr; }
         }
     </style>
 </head>
 
 <body>
 
-    <!-- ─── HEADER ─── -->
+    <!-- HEADER -->
     <header>
-        <!-- First row: logo + auth buttons (reuses .nav) -->
         <div class="nav">
             <div class="logo">
                 <span class="c-cyber">Cyber</span><span class="c-shield">Shield</span>
             </div>
             <div class="nav-r">
+                <div class="theme-switch-wrap">
+                    <input type="checkbox" id="themeSwitch" class="theme-switch">
+                    <label for="themeSwitch" class="theme-switch-label" title="Toggle dark / light mode">
+                        <span class="theme-icon-dark">🌙</span>
+                        <span class="theme-icon-light">☀️</span>
+                        <span class="theme-switch-knob"></span>
+                    </label>
+                </div>
                 <a href="<?= BASE_URL ?>/login.php" class="nbtn nbtn-line">Sign In</a>
                 <a href="<?= BASE_URL ?>/register.php" class="nbtn nbtn-fill">Register</a>
             </div>
         </div>
 
-        <!-- Second row: navigation links (Home, About, FAQ) -->
         <div class="nav-row">
             <a href="#home">Home</a>
             <a href="#about">About</a>
@@ -217,7 +145,7 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
 
     <main>
 
-        <!-- ─── HOME (Hero) ─── -->
+        <!-- HERO -->
         <section id="home" class="hero">
             <h1>Report a Cybercrime. <span>Get Help.</span></h1>
             <p class="subhead">
@@ -236,7 +164,7 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </section>
 
-        <!-- ─── STATS (using .card from global CSS) ─── -->
+        <!-- STATS -->
         <div class="stats-grid">
             <div class="card">
                 <div class="number cy"><?= number_format($totalReports) ?></div>
@@ -256,15 +184,16 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </div>
 
-        <!-- ─── FEATURES ─── -->
+        <!-- FEATURES -->
         <section class="feat-wrap">
             <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:4px;">Why CyberShield?</h2>
-            <p style="text-align:center; color:var(--mu); max-width:560px; margin:0 auto 28px;">A simple, secure, and
-                transparent way to report and track cybercrime complaints.</p>
+            <p style="text-align:center; color:var(--mu); max-width:560px; margin:0 auto 28px;">
+                A simple, secure, and transparent way to report and track cybercrime complaints.
+            </p>
             <div class="feat-grid">
                 <div class="feat">
                     <div class="ic">📋</div>
-                    <h3>Submit & Track Reports</h3>
+                    <h3>Submit &amp; Track Reports</h3>
                     <p>Report cybercrime with evidence attachments, then track status in real time.</p>
                 </div>
                 <div class="feat">
@@ -275,12 +204,12 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
                 <div class="feat">
                     <div class="ic">🛡️</div>
                     <h3>Security Monitoring</h3>
-                    <p>Every login and activity is logged and monitored by the system's audit engine.</p>
+                    <p>Every login and activity is logged and monitored by the system's audit and SIEM engine.</p>
                 </div>
             </div>
         </section>
 
-        <!-- ─── HOW IT WORKS ─── -->
+        <!-- HOW IT WORKS -->
         <section class="steps">
             <div class="steps-in">
                 <h2>How to File a Complaint</h2>
@@ -304,29 +233,25 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </section>
 
-        <!-- ─── ABOUT ─── -->
+        <!-- ABOUT -->
         <section id="about" style="max-width:820px; margin:40px auto; padding:0 20px;">
             <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:12px;">About CyberShield</h2>
-            <p
-                style="color:var(--mu); font-size:1rem; line-height:1.8; text-align:center; max-width:700px; margin:0 auto;">
+            <p style="color:var(--mu); font-size:1rem; line-height:1.8; text-align:center; max-width:700px; margin:0 auto;">
                 CyberShield is a comprehensive platform designed to help individuals and organizations report, track,
                 and resolve cybercrime incidents. Our mission is to <strong style="color:var(--wh);">fill the
-                    information gap</strong> between victims and law enforcement / security teams.
+                information gap</strong> between victims and law enforcement / security teams.
             </p>
-            <p
-                style="color:var(--mu); font-size:1rem; line-height:1.8; text-align:center; max-width:700px; margin:12px auto 0;">
+            <p style="color:var(--mu); font-size:1rem; line-height:1.8; text-align:center; max-width:700px; margin:12px auto 0;">
                 We provide a secure, transparent way to file complaints – whether it's online fraud, hacking, social
                 media abuse, ransomware, or any other cybercrime. With dedicated analysts and a full audit trail, we
                 ensure every case is handled with care and professionalism.
             </p>
         </section>
 
-        <!-- ─── CATEGORIES ─── -->
+        <!-- CATEGORIES -->
         <div style="max-width:860px; margin:0 auto 30px; padding:0 20px;">
-            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:4px;">What Can You Report?
-            </h2>
-            <p style="text-align:center; color:var(--mu); margin-bottom:24px;">We handle a wide range of cybercrime
-                incidents.</p>
+            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:4px;">What Can You Report?</h2>
+            <p style="text-align:center; color:var(--mu); margin-bottom:24px;">We handle a wide range of cybercrime incidents.</p>
             <div class="complaint-grid">
                 <div class="complaint-card">
                     <div class="icon">🕵️</div>
@@ -371,17 +296,14 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </div>
 
-        <!-- ─── TRUST ─── -->
+        <!-- TRUST -->
         <div style="max-width:820px; margin:0 auto 30px; padding:0 20px;">
-            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:4px;">Why Trust CyberShield?
-            </h2>
-            <div
-                style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-top:12px;">
+            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:4px;">Why Trust CyberShield?</h2>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(180px,1fr)); gap:16px; margin-top:12px;">
                 <div class="card" style="text-align:center; padding:20px 16px;">
                     <div style="font-size:2rem; margin-bottom:6px;">🔒</div>
-                    <h4 style="color:var(--wh); font-size:0.95rem;">Secure & Private</h4>
-                    <p style="color:var(--mu); font-size:0.8rem;">Your data is encrypted and only accessible to
-                        authorised personnel.</p>
+                    <h4 style="color:var(--wh); font-size:0.95rem;">Secure &amp; Private</h4>
+                    <p style="color:var(--mu); font-size:0.8rem;">Your data is encrypted and only accessible to authorized personnel.</p>
                 </div>
                 <div class="card" style="text-align:center; padding:20px 16px;">
                     <div style="font-size:2rem; margin-bottom:6px;">📊</div>
@@ -396,7 +318,7 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </div>
 
-        <!-- ─── CTA ─── -->
+        <!-- CTA -->
         <div style="max-width:820px; margin: 0 auto; padding: 0 20px;">
             <div class="cta-section">
                 <h2>Don't Stay Silent. Report It.</h2>
@@ -408,10 +330,9 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
         </div>
 
-        <!-- ─── FAQ ─── -->
+        <!-- FAQ -->
         <section id="faq" style="max-width:820px; margin: 0 auto 40px; padding: 0 20px;">
-            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:24px;">Frequently Asked
-                Questions</h2>
+            <h2 style="text-align:center; color:var(--wh); font-size:1.8rem; margin-bottom:24px;">Frequently Asked Questions</h2>
             <div class="faq-item">
                 <h3>What types of incidents can I report?</h3>
                 <div class="answer">You can report cybercrimes like phishing, hacking, online fraud, social media abuse,
@@ -419,8 +340,8 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
             </div>
             <div class="faq-item">
                 <h3>Is my data safe and private?</h3>
-                <div class="answer">Yes. All data is encrypted and only accessible to authorised personnel. We follow
-                    strict security practices.</div>
+                <div class="answer">Yes. All data is encrypted and only accessible to authorized personnel. We follow
+                    strict security practices and maintain a full audit trail.</div>
             </div>
             <div class="faq-item">
                 <h3>How do I track my complaint?</h3>
@@ -440,7 +361,6 @@ $pending = $db->query("SELECT COUNT(*) AS c FROM reports WHERE status NOT IN ('R
         <p>&copy; <?= date('Y') ?> CyberShield — Cybersecurity Incident Management System</p>
     </footer>
 
-    <!-- ─── FAQ Toggle ─── -->
     <script>
         document.querySelectorAll('.faq-item h3').forEach(item => {
             item.addEventListener('click', function () {

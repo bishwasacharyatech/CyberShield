@@ -6,7 +6,6 @@ require_once '../includes/layout.php';
 $db = getDB();
 $msg = '';
 
-// --- Add new category ---
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add'])) {
     $name = trim($_POST['name'] ?? '');
     $desc = trim($_POST['description'] ?? '');
@@ -14,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add'])) {
         $stmt = $db->prepare('INSERT INTO categories (name, description) VALUES (?, ?)');
         $stmt->bind_param('ss', $name, $desc);
         if ($stmt->execute()) {
+            auditLog('CREATE', 'Category', "Added category '{$name}'");
             $msg = 'Category added!';
         } else {
             $msg = 'That category name already exists.';
@@ -23,16 +23,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add'])) {
     }
 }
 
-// --- Toggle active status ---
 if (isset($_POST['toggle_id'])) {
     $id = (int) $_POST['toggle_id'];
     $stmt = $db->prepare("UPDATE categories SET is_active = NOT is_active WHERE id = ?");
     $stmt->bind_param('i', $id);
     $stmt->execute();
+    auditLog('UPDATE', 'Category', "Toggled category #{$id}");
     $msg = 'Category updated!';
 }
 
-// --- Delete category ---
 if (isset($_POST['delete_id'])) {
     $id = (int) $_POST['delete_id'];
     $stmt = $db->prepare("SELECT COUNT(*) AS c FROM reports WHERE category_id = ?");
@@ -45,11 +44,11 @@ if (isset($_POST['delete_id'])) {
         $stmt = $db->prepare("DELETE FROM categories WHERE id = ?");
         $stmt->bind_param('i', $id);
         $stmt->execute();
+        auditLog('DELETE', 'Category', "Deleted category #{$id}");
         $msg = 'Category deleted!';
     }
 }
 
-// --- Fetch all categories with report count ---
 $categories = $db->query("
     SELECT c.*, (SELECT COUNT(*) FROM reports WHERE category_id = c.id) AS report_count
     FROM categories c
@@ -67,7 +66,6 @@ sidebar('admin', 'categories');
     <div class="flash-ok">✅ <?= e($msg) ?></div>
 <?php endif; ?>
 
-<!-- ADD FORM – hidden until "Add New" is clicked -->
 <details style="margin-bottom:20px; display:block;">
     <summary style="cursor:pointer; display:inline-block; padding:8px 16px; background:var(--cy); color:#fff; border-radius:2rem; font-weight:600; font-size:0.9rem; border:none; outline:none; user-select:none;">
         ➕ Add New Category
@@ -89,7 +87,6 @@ sidebar('admin', 'categories');
     </div>
 </details>
 
-<!-- CATEGORY LIST -->
 <div class="card">
     <div class="ch"><span class="ct">📋 All Categories</span></div>
     <?php if ($categories): ?>
@@ -113,14 +110,12 @@ sidebar('admin', 'categories');
                             <td style="font-family:monospace;text-align:center"><?= (int) $cat['report_count'] ?></td>
                             <td>
                                 <div style="display:flex;gap:4px;flex-wrap:nowrap">
-                                    <!-- Toggle -->
                                     <form method="POST" style="display:inline">
                                         <input type="hidden" name="toggle_id" value="<?= $cat['id'] ?>">
                                         <button class="btn <?= $cat['is_active'] ? 'btn-re' : 'btn-gr' ?> btn-sm" title="<?= $cat['is_active'] ? 'Disable' : 'Enable' ?>">
                                             <?= $cat['is_active'] ? '⛔' : '✅' ?>
                                         </button>
                                     </form>
-                                    <!-- Delete -->
                                     <form method="POST" style="display:inline" onsubmit="return confirm('Delete this category?')">
                                         <input type="hidden" name="delete_id" value="<?= $cat['id'] ?>">
                                         <button class="btn btn-re btn-sm" title="Delete">🗑️</button>

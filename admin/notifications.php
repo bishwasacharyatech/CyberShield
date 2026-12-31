@@ -20,20 +20,26 @@ sidebar('admin', 'notifications');
 ?>
 
 <div class="pg-title">Notifications</div>
+<div class="pg-sub"><?= count($notifications) ?> total notification(s)</div>
 
 <div class="card">
     <?php if ($notifications): ?>
         <?php foreach ($notifications as $notif): ?>
-            <div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd)">
-                <span style="font-size:20px">🔔</span>
+            <div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--bd);align-items:flex-start">
+                <span style="font-size:20px;flex-shrink:0">🔔</span>
                 <div style="flex:1">
-                    <div style="color:var(--wh)"><?= e($notif['message']) ?></div>
-                    <div style="font-size:11px;color:var(--mu)"><?= timeAgo($notif['created_at']) ?></div>
+                    <div style="font-size:13px;color:var(--wh);margin-bottom:4px"><?= e($notif['message']) ?></div>
+                    <div style="font-size:11px;color:var(--mu)">
+                        <?= e(substr($notif['created_at'], 0, 16)) ?> — <?= timeAgo($notif['created_at']) ?>
+                    </div>
                 </div>
             </div>
         <?php endforeach; ?>
     <?php else: ?>
-        <div style="padding:30px;text-align:center;color:var(--mu)">No notifications</div>
+        <div style="text-align:center;padding:40px;color:var(--mu)">
+            <div style="font-size:36px;margin-bottom:10px">🔕</div>
+            <p>No notifications yet</p>
+        </div>
     <?php endif; ?>
 </div>
 

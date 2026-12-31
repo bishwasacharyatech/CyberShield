@@ -99,7 +99,8 @@ sidebar('admin', 'audit');
                 $actionColors = [
                     'LOGIN' => 'var(--gr)', 'LOGOUT' => 'var(--mu)', 'CREATE' => 'var(--cy)',
                     'UPDATE' => 'var(--am)', 'VIEW' => 'var(--tx)', 'ASSIGN' => 'var(--pu)',
-                    'REGISTER' => 'var(--gr)', 'DELETE' => 'var(--re)'
+                    'REGISTER' => 'var(--gr)', 'DELETE' => 'var(--re)', 'UNLOCK' => 'var(--gr)',
+                    'CSRF_BLOCKED' => 'var(--re)'
                 ];
                 ?>
                 <?php foreach ($logs as $log): ?>
@@ -112,15 +113,11 @@ sidebar('admin', 'audit');
                         <td style="font-size:12px;color:var(--mu)"><?= e($log['module']) ?></td>
                         <td style="font-size:12px;max-width:240px;white-space:normal"><?= e($log['description']) ?></td>
                         <td style="font-family:monospace;font-size:11px;color:var(--cy)"><?= e($log['ip_address']) ?></td>
-
-                        <!-- Device column: Line 1 = browser/OS/type, Line 2 = device code -->
                         <td style="max-width:180px;white-space:normal;word-break:break-word;line-height:1.4"
                             title="<?= e($log['user_agent'] ?? '') ?>">
-                            <!-- Line 1: browser / OS / device type -->
                             <div style="font-size:11px;color:var(--mu)">
                                 <?= e(parseUserAgent($log['user_agent'] ?? '')) ?>
                             </div>
-                            <!-- Line 2: real device code (model code) -->
                             <?php
                                 $code = getDeviceCode($log['user_agent'] ?? '');
                                 if ($code) {

@@ -19,6 +19,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $conf = $_POST['confirm_password'] ?? '';
 
     if (!password_verify($old, $user['password'])) {
+        $_SESSION['pw_fails'] = ($_SESSION['pw_fails'] ?? 0) + 1;
+        if ($_SESSION['pw_fails'] >= MAX_ACCOUNT_FAILS) { // possibly a stolen session
+            auditLog('LOCKOUT', 'Security', 'Signed out after repeated wrong current password');
+            session_unset();
+            session_destroy();
+            header('Location: ' . BASE_URL . '/login.php');
+            exit;
+        }
         $err = 'Current password is incorrect.';
     } elseif (strlen($new) < 8) {
         $err = 'New password must be at least 8 characters.';
@@ -31,6 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt = $db->prepare('UPDATE users SET password = ? WHERE id = ?');
         $stmt->bind_param('si', $hash, $uid);
         $stmt->execute();
+        session_regenerate_id(true);
+        $_SESSION['pwh'] = hash('sha256', $hash);
+        unset($_SESSION['pw_fails']);
 
         auditLog('UPDATE', 'Security', 'Changed account password');
 

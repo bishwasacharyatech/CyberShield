@@ -24,15 +24,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['dec
         $upd->execute();
 
         if ($decision === 'approve') {
-    $roleUpd = $db->prepare("UPDATE users SET role = 'analyst' WHERE id = ?");
-    $roleUpd->bind_param('i', $request['user_id']);
-    $roleUpd->execute();
-    addNotif($request['user_id'], null, 'Your analyst application was approved! You now have analyst access.');
-    auditLog('APPROVE', 'Analyst Request', "Approved analyst request #{$reqId} for user ID {$request['user_id']}");
-} else {
-    addNotif($request['user_id'], null, 'Your analyst application was not approved.');
-    auditLog('REJECT', 'Analyst Request', "Rejected analyst request #{$reqId} for user ID {$request['user_id']}");
-}
+            $roleUpd = $db->prepare("UPDATE users SET role = 'analyst' WHERE id = ? AND role = 'user'");
+            $roleUpd->bind_param('i', $request['user_id']);
+            $roleUpd->execute();
+            addNotif($request['user_id'], null, 'Your analyst application was approved! You now have analyst access.');
+            auditLog('APPROVE', 'Analyst Request', "Approved analyst request #{$reqId} for user ID {$request['user_id']}");
+        } else {
+            addNotif($request['user_id'], null, 'Your analyst application was not approved.');
+            auditLog('REJECT', 'Analyst Request', "Rejected analyst request #{$reqId} for user ID {$request['user_id']}");
+        }
 
         $msg = 'Request ' . $newStatus . '.';
     }

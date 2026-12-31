@@ -26,7 +26,6 @@ if (!$report) {
     exit;
 }
 
-// Fetch timeline
 $timelineStmt = $db->prepare("
     SELECT t.*, u.full_name AS un
     FROM report_timeline t
@@ -38,7 +37,6 @@ $timelineStmt->bind_param('i', $id);
 $timelineStmt->execute();
 $timeline = $timelineStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
-// Fetch evidence
 $evidenceStmt = $db->prepare("SELECT * FROM evidence_files WHERE report_id = ?");
 $evidenceStmt->bind_param('i', $id);
 $evidenceStmt->execute();
@@ -85,7 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$isAssigned) {
         addNotif($report['user_id'], $id, "Your report [{$report['ticket_no']}] has been assigned to an analyst.");
         addNotif($analystId, $id, "You have been assigned a new case: [{$report['ticket_no']}] {$report['title']}");
 
-        // Audit log for assignment (was previously missing)
         auditLog(
             'ASSIGN',
             'Report',
@@ -163,7 +160,7 @@ sidebar('admin', 'assign');
         <div class="ch"><span class="ct">📎 Evidence Files</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
             <?php foreach ($evidence as $file): ?>
-                <a href="<?= UPLOAD_URL . e($file['stored_name']) ?>" target="_blank" rel="noopener noreferrer"
+                <a href="<?= BASE_URL . '/download.php?id=' . (int) $file['id'] ?>" target="_blank" rel="noopener noreferrer"
                    style="display:inline-flex;align-items:center;gap:8px;background:var(--bg3);border:1px solid var(--bd);border-radius:6px;padding:8px 14px;font-size:13px;color:var(--cy);text-decoration:none">
                     📎 <?= e($file['original_name']) ?>
                     <span style="font-size:11px;color:var(--mu)">(<?= number_format($file['file_size'] / 1024, 1) ?> KB)</span>

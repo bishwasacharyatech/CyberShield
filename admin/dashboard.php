@@ -11,7 +11,8 @@ $stats = $db->query("
         (SELECT COUNT(*) FROM reports WHERE status = 'New') AS new_reports,
         (SELECT COUNT(*) FROM users WHERE role = 'user') AS total_users,
         (SELECT COUNT(*) FROM users WHERE role = 'analyst') AS total_analysts,
-        (SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) = CURDATE()) AS audit_today
+        (SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) = CURDATE()) AS audit_today,
+        (SELECT COUNT(*) FROM siem_alerts WHERE status <> 'Resolved') AS open_alerts
 ")->fetch_assoc();
 
 $recentReports = $db->query("
@@ -45,9 +46,10 @@ sidebar('admin', 'dashboard');
         <div class="m-lbl">Audit Today</div>
         <div class="m-val"><?= (int) $stats['audit_today'] ?></div>
     </div>
-    <div class="metric m-gr">
-        <div class="m-lbl">System Status</div>
-        <div class="m-val" style="font-size:16px">● LIVE</div>
+    <div class="metric m-re">
+        <div class="m-lbl">Open SIEM Alerts</div>
+        <div class="m-val"><?= (int) $stats['open_alerts'] ?></div>
+        <div class="m-sub">Unreviewed</div>
     </div>
 </div>
 
@@ -82,15 +84,17 @@ sidebar('admin', 'dashboard');
     </div>
 </div>
 
-<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:16px">
     <?php foreach ([
         ['📋', 'Reports', 'admin/reports.php'],
         ['👥', 'Users', 'admin/users.php'],
         ['📂', 'Categories', 'admin/categories.php'],
-        ['📜', 'Audit', 'admin/audit.php']
+        ['📜', 'Audit', 'admin/audit.php'],
+        ['🛡️', 'SIEM', 'admin/siem/dashboard.php'],
+        ['🔒', 'Security', 'admin/security.php'],
     ] as [$icon, $label, $link]): ?>
         <a href="<?= BASE_URL ?>/<?= $link ?>" style="text-decoration:none">
-            <div class="card" style="text-align:center;cursor:pointer">
+            <div class="card" style="text-align:center;cursor:pointer;margin-bottom:0">
                 <div style="font-size:28px;margin-bottom:8px"><?= $icon ?></div>
                 <div style="font-weight:700;color:var(--wh)"><?= $label ?></div>
             </div>

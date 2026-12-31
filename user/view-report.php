@@ -108,7 +108,7 @@ sidebar('user', 'my-reports');
                                 <?= number_format($file['file_size'] / 1024, 1) ?> KB — <?= e(substr($file['uploaded_at'], 0, 16)) ?>
                             </div>
                         </div>
-                        <a href="<?= UPLOAD_URL . e($file['stored_name']) ?>" class="btn btn-gy btn-sm" target="_blank">Download</a>
+                        <a href="<?= BASE_URL . '/download.php?id=' . (int) $file['id'] ?>" class="btn btn-gy btn-sm" target="_blank">Download</a>
                     </div>
                 <?php endforeach; ?>
             </div>

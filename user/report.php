@@ -23,7 +23,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $validCategoryIds = array_column($categories, 'id');
 
-    // Validate date
     $dateValid = false;
     if ($incidentDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', $incidentDate)) {
         [$yy, $mm, $dd] = explode('-', $incidentDate);
@@ -32,7 +31,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    // Basic validation
     if (!$title || !$categoryId || !$description || !$incidentDate) {
         $error = 'Please fill all required fields.';
     } elseif (mb_strlen($title) > 200) {
@@ -44,7 +42,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (!$dateValid) {
         $error = 'Incident date must be a valid date and cannot be in the future.';
     } else {
-        // FILE VALIDATION (before any DB insert)
         $fileError = '';
         $storedName = null;
         $uploadOk = true;
@@ -54,7 +51,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validation = validateUpload($file);
 
             if ($validation['ok']) {
-                $storedName = uniqid('ev_', true) . '.' . $validation['ext'];
+                // Cryptographic random filename
+                $storedName = 'ev_' . bin2hex(random_bytes(16)) . '.' . $validation['ext'];
             } else {
                 $uploadOk = false;
                 $fileError = $validation['err'];
@@ -66,9 +64,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $ticketNo = genTicket();
 
-            // Build suspect info from extra fields
             $extraInfo = '';
-            foreach ($extraFields as $key => $value) {
+            foreach ((array) $extraFields as $key => $value) {
+                if (!is_string($value)) continue;
                 if (!empty($value)) {
                     $label = str_replace('_', ' ', ucfirst($key));
                     $extraInfo .= "{$label}: {$value}\n";
@@ -93,26 +91,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $timeline->bind_param('iiss', $reportId, $uid, $action, $note);
                 $timeline->execute();
 
-                // Now upload the file (if valid)
                 if ($storedName) {
                     $file = $_FILES['evidence'];
                     if (move_uploaded_file($file['tmp_name'], UPLOAD_DIR . $storedName)) {
+                        auditLog('UPLOAD', 'Evidence', "Evidence added to #{$ticketNo}");
                         $evidenceStmt = $db->prepare('
                             INSERT INTO evidence_files (report_id, uploaded_by, original_name, stored_name, file_type, file_size)
                             VALUES (?, ?, ?, ?, ?, ?)
                         ');
-                        $evidenceStmt->bind_param('iisssi', $reportId, $uid, $file['name'], $storedName, $file['type'], $file['size']);
+                        $evidenceStmt->bind_param('iisssi', $reportId, $uid, $file['name'], $storedName, $validation['mime'], $file['size']);
                         $evidenceStmt->execute();
+                    } else {
+                        $error = 'The report was saved, but the evidence file could not be stored.';
                     }
                 }
 
-                // Notify admins
                 $admins = $db->query("SELECT id FROM users WHERE role = 'admin'")->fetch_all(MYSQLI_ASSOC);
                 foreach ($admins as $admin) {
                     addNotif($admin['id'], $reportId, "New report submitted: [{$ticketNo}] {$title} — needs review");
                 }
 
-                // ✅ Clear form after success
                 $success = "✅ Report submitted! Ticket: <strong style='color:var(--cy)'>{$ticketNo}</strong>. <a href='" . BASE_URL . "/user/my-reports.php'>Track it →</a>";
                 $title = $description = $incidentDate = '';
                 $extraFields = [];
@@ -202,224 +200,59 @@ sidebar('user', 'report');
 </div>
 
 <script>
-    // ============================================================
-    // Category-based dynamic fields
-    // ============================================================
     const categoryFields = {
-        'Bug Report': [{
-                name: 'website_url',
-                label: 'Website / App URL',
-                type: 'text',
-                placeholder: 'e.g., https://example.com/page'
-            },
-            {
-                name: 'browser_device',
-                label: 'Browser & Device',
-                type: 'text',
-                placeholder: 'e.g., Chrome 120 on Windows 11'
-            },
-            {
-                name: 'steps_to_reproduce',
-                label: 'Steps to Reproduce',
-                type: 'textarea',
-                placeholder: '1. Go to page... 2. Click on... 3. Error appears...'
-            },
-            {
-                name: 'expected_result',
-                label: 'Expected Result',
-                type: 'text',
-                placeholder: 'What should have happened?'
-            },
-            {
-                name: 'actual_result',
-                label: 'Actual Result',
-                type: 'text',
-                placeholder: 'What actually happened?'
-            },
+        'Bug Report': [
+            { name: 'website_url', label: 'Website / App URL', type: 'text', placeholder: 'e.g., https://example.com/page' },
+            { name: 'browser_device', label: 'Browser & Device', type: 'text', placeholder: 'e.g., Chrome 120 on Windows 11' },
+            { name: 'steps_to_reproduce', label: 'Steps to Reproduce', type: 'textarea', placeholder: '1. Go to page... 2. Click on... 3. Error appears...' },
+            { name: 'expected_result', label: 'Expected Result', type: 'text', placeholder: 'What should have happened?' },
+            { name: 'actual_result', label: 'Actual Result', type: 'text', placeholder: 'What actually happened?' },
         ],
-        'Cybercrime': [{
-                name: 'suspect_name',
-                label: 'Suspect Name',
-                type: 'text',
-                placeholder: 'Name of the suspect (if known)'
-            },
-            {
-                name: 'suspect_email',
-                label: 'Suspect Email',
-                type: 'email',
-                placeholder: 'email@example.com'
-            },
-            {
-                name: 'suspect_phone',
-                label: 'Suspect Phone',
-                type: 'tel',
-                placeholder: '98XXXXXXXX'
-            },
-            {
-                name: 'suspect_ip',
-                label: 'Suspect IP Address',
-                type: 'text',
-                placeholder: '192.168.1.1'
-            },
-            {
-                name: 'suspect_social',
-                label: 'Social Media Profile',
-                type: 'text',
-                placeholder: 'Facebook/Instagram/Twitter profile link'
-            },
+        'Cybercrime': [
+            { name: 'suspect_name', label: 'Suspect Name', type: 'text', placeholder: 'Name of the suspect (if known)' },
+            { name: 'suspect_email', label: 'Suspect Email', type: 'email', placeholder: 'email@example.com' },
+            { name: 'suspect_phone', label: 'Suspect Phone', type: 'tel', placeholder: '98XXXXXXXX' },
+            { name: 'suspect_ip', label: 'Suspect IP Address', type: 'text', placeholder: '192.168.1.1' },
+            { name: 'suspect_social', label: 'Social Media Profile', type: 'text', placeholder: 'Facebook/Instagram/Twitter profile link' },
         ],
-        'Security Incident': [{
-                name: 'affected_system',
-                label: 'Affected System / Account',
-                type: 'text',
-                placeholder: 'e.g., Gmail account, Server 192.168.1.10'
-            },
-            {
-                name: 'access_method',
-                label: 'How was it accessed?',
-                type: 'text',
-                placeholder: 'Phishing, stolen credentials, brute force, etc.'
-            },
-            {
-                name: 'data_exposed',
-                label: 'What data was exposed?',
-                type: 'text',
-                placeholder: 'Emails, passwords, financial data, etc.'
-            },
-            {
-                name: 'detection_method',
-                label: 'How was it detected?',
-                type: 'text',
-                placeholder: 'User report, system alert, monitoring tool, etc.'
-            },
+        'Security Incident': [
+            { name: 'affected_system', label: 'Affected System / Account', type: 'text', placeholder: 'e.g., Gmail account, Server 192.168.1.10' },
+            { name: 'access_method', label: 'How was it accessed?', type: 'text', placeholder: 'Phishing, stolen credentials, brute force, etc.' },
+            { name: 'data_exposed', label: 'What data was exposed?', type: 'text', placeholder: 'Emails, passwords, financial data, etc.' },
+            { name: 'detection_method', label: 'How was it detected?', type: 'text', placeholder: 'User report, system alert, monitoring tool, etc.' },
         ],
-        'Vulnerability Report': [{
-                name: 'vulnerable_url',
-                label: 'Vulnerable URL / System',
-                type: 'text',
-                placeholder: 'https://example.com/page.php?id=1'
-            },
-            {
-                name: 'vulnerability_type',
-                label: 'Type of Vulnerability',
-                type: 'text',
-                placeholder: 'SQL Injection, XSS, CSRF, IDOR, etc.'
-            },
-            {
-                name: 'impact',
-                label: 'Potential Impact',
-                type: 'text',
-                placeholder: 'What could an attacker do with this vulnerability?'
-            },
-            {
-                name: 'reproduction_steps',
-                label: 'Steps to Reproduce',
-                type: 'textarea',
-                placeholder: 'How can this vulnerability be triggered?'
-            },
+        'Vulnerability Report': [
+            { name: 'vulnerable_url', label: 'Vulnerable URL / System', type: 'text', placeholder: 'https://example.com/page.php?id=1' },
+            { name: 'vulnerability_type', label: 'Type of Vulnerability', type: 'text', placeholder: 'SQL Injection, XSS, CSRF, IDOR, etc.' },
+            { name: 'impact', label: 'Potential Impact', type: 'text', placeholder: 'What could an attacker do with this vulnerability?' },
+            { name: 'reproduction_steps', label: 'Steps to Reproduce', type: 'textarea', placeholder: 'How can this vulnerability be triggered?' },
         ],
-        'Online Fraud': [{
-                name: 'fraud_amount',
-                label: 'Amount Lost (in NPR)',
-                type: 'number',
-                placeholder: 'e.g., 100000'
-            },
-            {
-                name: 'payment_method',
-                label: 'Payment Method',
-                type: 'text',
-                placeholder: 'eSewa, Khalti, Bank Transfer, PayPal, etc.'
-            },
-            {
-                name: 'transaction_id',
-                label: 'Transaction ID',
-                type: 'text',
-                placeholder: 'TRX-123456789'
-            },
-            {
-                name: 'fraud_website',
-                label: 'Fake Website / App',
-                type: 'text',
-                placeholder: 'URL of the fake website or app name'
-            },
-            {
-                name: 'contact_method',
-                label: 'How were you contacted?',
-                type: 'text',
-                placeholder: 'Phone call, SMS, WhatsApp, Facebook message, etc.'
-            },
+        'Online Fraud': [
+            { name: 'fraud_amount', label: 'Amount Lost (in NPR)', type: 'number', placeholder: 'e.g., 100000' },
+            { name: 'payment_method', label: 'Payment Method', type: 'text', placeholder: 'eSewa, Khalti, Bank Transfer, PayPal, etc.' },
+            { name: 'transaction_id', label: 'Transaction ID', type: 'text', placeholder: 'TRX-123456789' },
+            { name: 'fraud_website', label: 'Fake Website / App', type: 'text', placeholder: 'URL of the fake website or app name' },
+            { name: 'contact_method', label: 'How were you contacted?', type: 'text', placeholder: 'Phone call, SMS, WhatsApp, Facebook message, etc.' },
         ],
-        'Social Media Abuse': [{
-                name: 'platform',
-                label: 'Platform',
-                type: 'text',
-                placeholder: 'Facebook, Instagram, TikTok, Twitter, etc.'
-            },
-            {
-                name: 'fake_profile_url',
-                label: 'Fake Profile URL',
-                type: 'text',
-                placeholder: 'https://facebook.com/fakeprofile'
-            },
-            {
-                name: 'fake_username',
-                label: 'Fake Username',
-                type: 'text',
-                placeholder: 'Username of the fake account'
-            },
-            {
-                name: 'abuse_type',
-                label: 'Type of Abuse',
-                type: 'text',
-                placeholder: 'Harassment, Impersonation, Cyberbullying, Defamation, etc.'
-            },
-            {
-                name: 'evidence_links',
-                label: 'Evidence Links (screenshots, posts)',
-                type: 'textarea',
-                placeholder: 'Share links or describe the evidence available'
-            },
+        'Social Media Abuse': [
+            { name: 'platform', label: 'Platform', type: 'text', placeholder: 'Facebook, Instagram, TikTok, Twitter, etc.' },
+            { name: 'fake_profile_url', label: 'Fake Profile URL', type: 'text', placeholder: 'https://facebook.com/fakeprofile' },
+            { name: 'fake_username', label: 'Fake Username', type: 'text', placeholder: 'Username of the fake account' },
+            { name: 'abuse_type', label: 'Type of Abuse', type: 'text', placeholder: 'Harassment, Impersonation, Cyberbullying, Defamation, etc.' },
+            { name: 'evidence_links', label: 'Evidence Links (screenshots, posts)', type: 'textarea', placeholder: 'Share links or describe the evidence available' },
         ],
-        'Ransomware': [{
-                name: 'ransom_amount',
-                label: 'Ransom Amount Demanded',
-                type: 'text',
-                placeholder: 'e.g., $500 USD or 0.5 BTC'
-            },
-            {
-                name: 'payment_method',
-                label: 'Payment Method Requested',
-                type: 'text',
-                placeholder: 'Bitcoin, eSewa, Bank Transfer, etc.'
-            },
-            {
-                name: 'attacker_contact',
-                label: 'Attacker Contact',
-                type: 'text',
-                placeholder: 'Email, Telegram, WhatsApp number, etc.'
-            },
-            {
-                name: 'encrypted_files',
-                label: 'Affected Files / Systems',
-                type: 'text',
-                placeholder: 'What files or systems were encrypted?'
-            },
-            {
-                name: 'ransom_note',
-                label: 'Ransom Note Content',
-                type: 'textarea',
-                placeholder: 'What did the ransom note say?'
-            },
+        'Ransomware': [
+            { name: 'ransom_amount', label: 'Ransom Amount Demanded', type: 'text', placeholder: 'e.g., $500 USD or 0.5 BTC' },
+            { name: 'payment_method', label: 'Payment Method Requested', type: 'text', placeholder: 'Bitcoin, eSewa, Bank Transfer, etc.' },
+            { name: 'attacker_contact', label: 'Attacker Contact', type: 'text', placeholder: 'Email, Telegram, WhatsApp number, etc.' },
+            { name: 'encrypted_files', label: 'Affected Files / Systems', type: 'text', placeholder: 'What files or systems were encrypted?' },
+            { name: 'ransom_note', label: 'Ransom Note Content', type: 'textarea', placeholder: 'What did the ransom note say?' },
         ],
-        'Other': [{
-            name: 'additional_info',
-            label: 'Additional Information',
-            type: 'textarea',
-            placeholder: 'Any other relevant details...'
-        }, ]
+        'Other': [
+            { name: 'additional_info', label: 'Additional Information', type: 'textarea', placeholder: 'Any other relevant details...' },
+        ]
     };
 
-    // Previous values from POST — so we can restore them on error
     const previousValues = <?= json_encode($extraFields, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
     function updateFields(preserveValues = false) {
@@ -470,13 +303,9 @@ sidebar('user', 'report');
         container.innerHTML = html;
     }
 
-    // Initialize with values from a failed POST (if any)
     document.getElementById('categorySelect').addEventListener('change', () => updateFields(false));
     updateFields(true);
 
-    // ============================================================
-    // Character counters
-    // ============================================================
     const titleInput = document.getElementById('titleInput');
     const titleCount = document.getElementById('titleCount');
     const descInput = document.getElementById('descInput');
@@ -490,9 +319,6 @@ sidebar('user', 'report');
     descInput.addEventListener('input', updateCounts);
     updateCounts();
 
-    // ============================================================
-    // File preview (name + size)
-    // ============================================================
     const fileInput = document.getElementById('fileInput');
     const filePreview = document.getElementById('filePreview');
     const fileName = document.getElementById('fileName');
@@ -510,9 +336,6 @@ sidebar('user', 'report');
         filePreview.style.display = 'block';
     });
 
-    // ============================================================
-    // Prevent double-submit
-    // ============================================================
     const form = document.getElementById('reportForm');
     const submitBtn = document.getElementById('submitBtn');
     form.addEventListener('submit', () => {

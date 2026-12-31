@@ -8,7 +8,6 @@ $id = (int) ($_GET['id'] ?? 0);
 $msg = '';
 $err = '';
 
-// Fetch user with prepared statement
 $stmt = $db->prepare("SELECT * FROM users WHERE id = ?");
 $stmt->bind_param('i', $id);
 $stmt->execute();
@@ -33,6 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $err = 'Email must be like User123@gmail.com';
         } elseif (!preg_match('/^[0-9]{10}$/', $phone)) {
             $err = 'Phone must be 10 digits.';
+        } elseif (!in_array($role, ['user', 'analyst', 'admin'], true)) {
+            $err = 'Invalid role.';
+        } elseif ($id === (int) $_SESSION['uid'] && $role !== 'admin') {
+            $err = 'You cannot remove your own admin role.';
         } elseif ($id == 1 && $role !== 'admin') {
             $err = 'Cannot change role of the protected admin account.';
         } else {
@@ -45,9 +48,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $db->prepare('UPDATE users SET full_name = ?, email = ?, phone = ?, role = ? WHERE id = ?');
                 $stmt->bind_param('ssssi', $name, $email, $phone, $role, $id);
                 $stmt->execute();
+                auditLog('UPDATE', 'User', "Updated user #{$id}");
                 $msg = 'User updated successfully!';
 
-                // Refetch user with prepared statement
                 $stmt = $db->prepare("SELECT * FROM users WHERE id = ?");
                 $stmt->bind_param('i', $id);
                 $stmt->execute();
@@ -55,10 +58,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } elseif (isset($_POST['delete'])) {
-        if ($id == 1) {
+        if ($id === (int) $_SESSION['uid']) {
+            $err = 'You cannot delete your own account.';
+        } elseif ($id == 1) {
             $err = 'Cannot delete the protected admin account.';
         } else {
-            // Use prepared statements for counts
             $stmt = $db->prepare("SELECT COUNT(*) AS c FROM reports WHERE user_id = ?");
             $stmt->bind_param('i', $id);
             $stmt->execute();
@@ -75,6 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $db->prepare("DELETE FROM users WHERE id = ?");
                 $stmt->bind_param('i', $id);
                 $stmt->execute();
+                auditLog('DELETE', 'User', "Deleted user #{$id}");
                 header('Location: ' . BASE_URL . '/admin/users.php');
                 exit;
             }
@@ -142,7 +147,6 @@ sidebar('admin', 'users');
     <div class="card">
         <div class="ch"><span class="ct">ℹ️ Account Info</span></div>
         <?php
-        // Use prepared statements for info counts
         $stmt = $db->prepare("SELECT COUNT(*) AS c FROM reports WHERE user_id = ?");
         $stmt->bind_param('i', $id);
         $stmt->execute();

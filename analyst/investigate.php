@@ -25,7 +25,6 @@ if (!$report) {
     exit;
 }
 
-// Sequential status flow — only the NEXT step is allowed
 $statusFlow = ['New', 'Assigned', 'Under Review', 'In Progress', 'Resolved', 'Closed'];
 $idx = array_search($report['status'], $statusFlow, true);
 
@@ -72,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         addNotif($report['user_id'], $id, "Your report [{$report['ticket_no']}] status updated to: {$status}");
 
-        auditLog('UPDATE', 'Report', "Updated status of #{$report['ticket_no']} to {$status}");
+        auditLog('UPDATE', 'Report', "Updated status of #{$report['ticket_no']} from {$oldStatus} to {$status}");
 
         $msg = 'Report updated!';
 
@@ -167,7 +166,7 @@ sidebar('analyst', 'assigned');
                 <div style="margin-top:14px">
                     <div style="font-size:11px;color:var(--mu);margin-bottom:6px">📎 Evidence Files</div>
                     <?php foreach ($evidence as $file): ?>
-                        <a href="<?= UPLOAD_URL . e($file['stored_name']) ?>" target="_blank" rel="noopener noreferrer"
+                        <a href="<?= BASE_URL . '/download.php?id=' . (int) $file['id'] ?>" target="_blank" rel="noopener noreferrer"
                             style="display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--bd);border-radius:6px;padding:5px 10px;margin-right:6px;font-size:12px;color:var(--cy)">
                             📎 <?= e($file['original_name']) ?>
                         </a>
@@ -176,7 +175,6 @@ sidebar('analyst', 'assigned');
             <?php endif; ?>
         </div>
 
-        <!-- 📝 REMARKS HISTORY -->
         <div class="card">
             <div class="ch">
                 <span class="ct">📝 Remarks History</span>
@@ -203,7 +201,6 @@ sidebar('analyst', 'assigned');
             <?php endif; ?>
         </div>
 
-        <!-- DYNAMIC UPDATE STATUS & REMARKS SECTION -->
         <div class="card">
             <?php
             $statusMeta = [

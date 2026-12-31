@@ -8,6 +8,16 @@ function pageStart(string $title, string $role): void
     $unread = getUnread();
     $escTitle = e($title);
 
+    // Auto-inject CSRF token into every POST form on the page
+    $token = csrfToken();
+    ob_start(function ($html) use ($token) {
+        return preg_replace(
+            '/(<form[^>]*method=["\']post["\'][^>]*>)/i',
+            '$1<input type="hidden" name="csrf_token" value="' . $token . '">',
+            $html
+        );
+    });
+
     echo '<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -15,6 +25,7 @@ function pageStart(string $title, string $role): void
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>' . $escTitle . ' — CyberShield</title>
     <link rel="stylesheet" href="' . BASE_URL . '/assets/style.css">
+    <script src="' . BASE_URL . '/assets/theme.js"></script>
     <style>
         :root { --rc: ' . $rc . '; }
     </style>
@@ -30,42 +41,49 @@ function pageStart(string $title, string $role): void
                 🔔' . ($unread > 0 ? '<span class="nbadge">' . $unread . '</span>' : '') . '
             </a>
             <span style="font-size:13px;color:var(--mu)">👤 <strong style="color:var(--wh)">' . $fn . '</strong></span>
-            <a href="' . $base . '/logout.php" class="btn btn-gy btn-sm">🚪 Logout</a>
+            <form method="post" action="' . $base . '/logout.php" style="margin:0"><button class="btn btn-gy btn-sm">🚪 Logout</button></form>
         </div>
     </div>
     <div class="overlay" id="ovEl" onclick="document.getElementById(\'sbEl\').classList.remove(\'open\');this.classList.remove(\'show\')"></div>
     <div class="wrap">';
 }
+
 function sidebar(string $role, string $active = ''): void
 {
     $base = BASE_URL;
     $pendingAnalystReqs = ($role === 'admin') ? getPendingAnalystRequests() : 0;
+
     $links = [
         'user' => [
-            ['dashboard', 'Dashboard', 'ti-layout-dashboard'],
-            ['report', 'Submit Report', 'ti-plus'],
-            ['my-reports', 'My Reports', 'ti-file-text'],
-            ['apply-analyst', 'Apply as Analyst', 'ti-user-plus'],
-            ['notifications', 'Notifications', 'ti-bell'],
-            ['edit-profile', 'Edit Profile', 'ti-user-edit'],
-            ['change-password', 'Change Password', 'ti-lock'],
+            ['dashboard', 'Dashboard'],
+            ['report', 'Submit Report'],
+            ['my-reports', 'My Reports'],
+            ['apply-analyst', 'Apply as Analyst'],
+            ['notifications', 'Notifications'],
+            ['edit-profile', 'Edit Profile'],
+            ['change-password', 'Change Password'],
         ],
         'analyst' => [
-            ['dashboard', 'Dashboard', 'ti-layout-dashboard'],
-            ['assigned', 'My Cases', 'ti-clipboard-check'],
-            ['notifications', 'Notifications', 'ti-bell'],
-            ['edit-profile', 'Edit Profile', 'ti-user-edit'],
-            ['change-password', 'Change Password', 'ti-lock'],
+            ['dashboard', 'Dashboard'],
+            ['assigned', 'My Cases'],
+            ['notifications', 'Notifications'],
+            ['edit-profile', 'Edit Profile'],
+            ['change-password', 'Change Password'],
         ],
         'admin' => [
-            ['dashboard', 'Dashboard', 'ti-layout-dashboard'],
-            ['reports', 'All Reports', 'ti-file-text'],
-            ['users', 'Manage Users', 'ti-users'],
-            ['analyst-requests', 'Analyst Requests', 'ti-user-check', $pendingAnalystReqs],
-            ['assign', 'Assign Reports', 'ti-user-pin'],
-            ['categories', 'Categories', 'ti-category'],
-            ['audit', 'Audit Trail', 'ti-history'],
-        ]
+            ['dashboard', 'Dashboard'],
+            ['reports', 'All Reports'],
+            ['users', 'Manage Users'],
+            ['analyst-requests', 'Analyst Requests'],
+            ['assign', 'Assign Reports'],
+            ['categories', 'Categories'],
+            ['audit', 'Audit Trail'],
+            ['siem/dashboard', 'SIEM Dashboard'],
+            ['siem/logs', 'SIEM Logs'],
+            ['siem/alerts', 'SIEM Alerts'],
+            ['siem/rules', 'Detection Rules'],
+            ['security', 'Security Overrides'],
+        ],
     ];
 
     echo '<div class="sidebar" id="sbEl">
@@ -75,13 +93,19 @@ function sidebar(string $role, string $active = ''): void
         [$page, $label] = $link;
         $href = $base . '/' . $role . '/' . $page . '.php';
         $activeClass = ($active === $page) ? ' active' : '';
-        echo '<a href="' . $href . '" class="sb-a' . $activeClass . '">
-            ' . $label . '
-        </a>';
+
+        $badge = '';
+        if ($page === 'analyst-requests' && $pendingAnalystReqs > 0) {
+            $badge = ' <span class="nbadge" style="position:static;margin-left:6px">' . $pendingAnalystReqs . '</span>';
+        }
+
+        echo '<a href="' . $href . '" class="sb-a' . $activeClass . '">'
+            . $label . $badge .
+        '</a>';
     }
 
     echo '<div class="sb-bot">
-            <a href="' . $base . '/logout.php" class="sb-a">🚪 Logout</a>
+            <form method="post" action="' . $base . '/logout.php" style="margin:0"><button class="sb-a" style="background:none;border:0;width:100%;text-align:left;cursor:pointer;font:inherit">🚪 Logout</button></form>
         </div>
     </div>
     <div class="content">';
