@@ -431,9 +431,14 @@ function isAccountLocked($username) {
 }
 
 function isIpBlocked() {
-    return failsByIp($_SERVER['REMOTE_ADDR'] ?? '0') >= MAX_IP_FAILS;
-}
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '0';
 
+    if (isLocalIp($ip)) {
+        return false;
+    }
+
+    return failsByIp($ip) >= MAX_IP_FAILS;
+}
 function clearFails($username) {
     $db = getDB();
     $s = $db->prepare('UPDATE login_attempts SET cleared = 1 WHERE username = ? AND success = 0');
