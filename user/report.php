@@ -83,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt->execute()) {
                 $reportId = $db->insert_id;
 
-                auditLog('CREATE', 'Report', "Submitted #{$ticketNo}: {$title}");
+                auditLog('CREATE', 'Report', "Submitted #{$ticketNo}: {$title}", $reportId);
 
                 $timeline = $db->prepare('INSERT INTO report_timeline (report_id, user_id, action, note) VALUES (?, ?, ?, ?)');
                 $note = 'Report submitted by ' . $_SESSION['fname'];
@@ -94,21 +94,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($storedName) {
                     $file = $_FILES['evidence'];
                     if (move_uploaded_file($file['tmp_name'], UPLOAD_DIR . $storedName)) {
-                        auditLog('UPLOAD', 'Evidence', "Evidence added to #{$ticketNo}");
                         $evidenceStmt = $db->prepare('
                             INSERT INTO evidence_files (report_id, uploaded_by, original_name, stored_name, file_type, file_size)
                             VALUES (?, ?, ?, ?, ?, ?)
                         ');
                         $evidenceStmt->bind_param('iisssi', $reportId, $uid, $file['name'], $storedName, $validation['mime'], $file['size']);
-                        $evidenceStmt->execute();
+                        if ($evidenceStmt->execute()) {
+                            auditLog('UPLOAD', 'Evidence', "Evidence added to #{$ticketNo}", $reportId);
+                        }
                     } else {
                         $error = 'The report was saved, but the evidence file could not be stored.';
                     }
-                }
-
-                $admins = $db->query("SELECT id FROM users WHERE role = 'admin'")->fetch_all(MYSQLI_ASSOC);
-                foreach ($admins as $admin) {
-                    addNotif($admin['id'], $reportId, "New report submitted: [{$ticketNo}] {$title} — needs review");
                 }
 
                 $success = "✅ Report submitted! Ticket: <strong style='color:var(--cy)'>{$ticketNo}</strong>. <a href='" . BASE_URL . "/user/my-reports.php'>Track it →</a>";

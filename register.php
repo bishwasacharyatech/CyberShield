@@ -83,17 +83,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $reqStmt->bind_param('i', $userId);
                     $reqStmt->execute();
 
-                    $admins = $db->query(
-                        "SELECT id FROM users WHERE role='admin'"
-                    )->fetch_all(MYSQLI_ASSOC);
-
-                    foreach ($admins as $admin) {
-                        addNotif(
-                            $admin['id'],
-                            null,
-                            "New analyst request from {$name} (during registration)"
-                        );
-                    }
                 }
 
                 session_regenerate_id(true);

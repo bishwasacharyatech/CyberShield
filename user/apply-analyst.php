@@ -31,11 +31,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $canApply) {
 
         auditLog('CREATE', 'Analyst Request', 'Submitted a request to become an analyst');
 
-        $admins = $db->query("SELECT id FROM users WHERE role = 'admin'")->fetch_all(MYSQLI_ASSOC);
-        foreach ($admins as $admin) {
-            addNotif($admin['id'], null, "New analyst request from {$_SESSION['fname']}");
-        }
-
         header('Location: ' . BASE_URL . '/user/apply-analyst.php');
         exit;
     }

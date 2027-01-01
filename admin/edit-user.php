@@ -46,9 +46,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $err = 'That email is already used by another account.';
             } else {
                 $stmt = $db->prepare('UPDATE users SET full_name = ?, email = ?, phone = ?, role = ? WHERE id = ?');
+                $oldRole = $user['role'];
                 $stmt->bind_param('ssssi', $name, $email, $phone, $role, $id);
                 $stmt->execute();
-                auditLog('UPDATE', 'User', "Updated user #{$id}");
+                if ($stmt->affected_rows > 0) {
+                    $changeText = $role !== $oldRole
+                        ? "Your account details were updated. Your role is now {$role}."
+                        : 'An administrator updated your account details.';
+                    addNotif($id, null, $changeText);
+                    auditLog('UPDATE', 'User', "Updated user #{$id}" . ($role !== $oldRole ? "; role changed from {$oldRole} to {$role}" : ''));
+                }
                 $msg = 'User updated successfully!';
 
                 $stmt = $db->prepare("SELECT * FROM users WHERE id = ?");

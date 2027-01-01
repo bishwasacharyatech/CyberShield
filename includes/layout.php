@@ -72,6 +72,7 @@ function sidebar(string $role, string $active = ''): void
         ],
         'admin' => [
             ['dashboard', 'Dashboard'],
+            ['notifications', 'Notifications'],
             ['reports', 'All Reports'],
             ['users', 'Manage Users'],
             ['analyst-requests', 'Analyst Requests'],

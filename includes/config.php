@@ -186,7 +186,7 @@ function requireAuth($role = null) {
 }
 
 // ─── Audit log ─────────────────────────────────────────────────
-function auditLog($a, $m, $d) {
+function auditLog($a, $m, $d, $reportId = null) {
     $ro = $_SESSION['role'] ?? 'unknown';
     $uid = $_SESSION['uid'] ?? null;
     $un = $_SESSION['uname'] ?? 'guest';
@@ -197,6 +197,17 @@ function auditLog($a, $m, $d) {
     $s = $db->prepare('INSERT INTO audit_logs (user_id, username, role, action, module, description, ip_address, user_agent) VALUES (?,?,?,?,?,?,?,?)');
     $s->bind_param('isssssss', $uid, $un, $ro, $a, $m, $d, $ip, $ua);
     $s->execute();
+
+    // Notify every active administrator about successful data-changing actions.
+    // Page views and routine authentication events are deliberately excluded.
+    $notifyActions = ['CREATE', 'UPDATE', 'DELETE', 'APPROVE', 'REJECT', 'ASSIGN', 'UNLOCK', 'UPLOAD', 'REGISTER', 'LOCKOUT'];
+    if (in_array(strtoupper((string) $a), $notifyActions, true)) {
+        try {
+            notifyAdmins('[Activity] ' . $un . ' (' . $ro . ') — ' . $m . ': ' . $d, $reportId);
+        } catch (Throwable $e) {
+            error_log('[NOTIFICATION] ' . $e->getMessage());
+        }
+    }
 
     // Copy normal activity into the SIEM log (failures are logged by their own rules)
     if ($a === 'LOGIN_FAILED' || $a === 'CSRF_BLOCKED') return;
@@ -297,19 +308,33 @@ function validateUpload($file) {
 // ─── Notifications ─────────────────────────────────────────────
 function addNotif($uid, $rid, $msg) {
     $db = getDB();
+    $uid = (int) $uid;
     $s = $db->prepare('INSERT INTO notifications (user_id, report_id, message) VALUES (?,?,?)');
     $s->bind_param('iis', $uid, $rid, $msg);
     $s->execute();
 }
 
+// Send one application-activity notification to every active administrator.
+function notifyAdmins($message, $reportId = null) {
+    $db = getDB();
+    $admins = $db->query("SELECT id FROM users WHERE role = 'admin' AND status = 'active'")->fetch_all(MYSQLI_ASSOC);
+    foreach ($admins as $admin) {
+        addNotif((int) $admin['id'], $reportId, $message);
+    }
+}
+
 function getUnread() {
     if (empty($_SESSION['uid'])) return 0;
     $db = getDB();
-    $uid = $_SESSION['uid'];
+    $uid = (int) $_SESSION['uid'];
     $r = $db->prepare('SELECT COUNT(*) c FROM notifications WHERE user_id=? AND is_read=0');
     $r->bind_param('i', $uid);
     $r->execute();
-    return $r->get_result()->fetch_assoc()['c'] ?? 0;
+    $count = (int) ($r->get_result()->fetch_assoc()['c'] ?? 0);
+
+    // The bell counts unread notification records only. SIEM alerts have their own
+    // status (New / Acknowledged / Resolved) and are shown separately on the page.
+    return $count;
 }
 
 function getPendingAnalystRequests() {
@@ -456,7 +481,16 @@ function siemEvent($code, $username, $message, $attempted = null) {
         $l->execute();
         $logId = $db->insert_id;
 
-        // 2. Rule off = log only
+        // Every SIEM security event is also an Admin notification, even when the
+        // detection rule is inactive or its alert threshold has not yet been reached.
+        // The SIEM log remains the source record; the notification is only the alerting surface.
+        try {
+            notifyAdmins('[SIEM][' . $rule['severity'] . '] ' . $rule['name'] . ': ' . $message);
+        } catch (Throwable $notifyError) {
+            error_log('[SIEM NOTIFICATION] ' . $notifyError->getMessage());
+        }
+
+        // 2. Rule off = log + Admin notification, but no SIEM alert.
         if (!$rule['is_active']) return;
 
         $min = (int) $rule['window_minutes'];

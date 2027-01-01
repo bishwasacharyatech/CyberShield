@@ -20,7 +20,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['toggle_id'])) {
             $stmt = $db->prepare("UPDATE users SET status = ? WHERE id = ?");
             $stmt->bind_param('si', $newStatus, $tid);
             $stmt->execute();
-            auditLog('UPDATE', 'User', "Changed status of user #{$tid} to {$newStatus}");
+            if ($stmt->affected_rows > 0) {
+                addNotif($tid, null, "Your account status was changed to {$newStatus} by an administrator.");
+                auditLog('UPDATE', 'User', "Changed status of user #{$tid} to {$newStatus}");
+            }
             $msg = "User status updated to {$newStatus}";
         }
     }
