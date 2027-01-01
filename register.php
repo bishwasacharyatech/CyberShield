@@ -30,8 +30,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $err = 'Full name must contain at least 3 letters (only letters and spaces).';
     } elseif (!preg_match('/^[A-Za-z]{3,20}$/', $uname)) {
         $err = 'Username must be 3–20 characters and contain only letters.';
-    } elseif (!preg_match('/^[A-Za-z0-9]+@[A-Za-z0-9]+\.[A-Za-z]{2,}$/', $email)) {
-        $err = 'Email must be like User123@gmail.com';
+    } elseif (!preg_match('/^[A-Za-z0-9]+@gmail\.com$/', $email)) {
+        $err = 'Email must be like User123@gmail.com (Gmail only).';
     } elseif (!preg_match('/^[0-9]{10}$/', $phone)) {
         $err = 'Phone number must be exactly 10 digits.';
     } elseif (strlen($pw) < 8) {
@@ -212,9 +212,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-group full-width">
                     <label for="email">Email Address *</label>
                     <input type="text" inputmode="email" id="email" name="email" placeholder="User123@gmail.com" required
-                           pattern="[A-Za-z0-9]+@[A-Za-z0-9]+\.[A-Za-z]{2,}"
+                           pattern="[A-Za-z0-9]+@gmail\.com"
                            value="<?= e($_POST['email'] ?? '') ?>">
-                    <div class="input-hint" id="email-hint">Valid email required</div>
+                    <div class="input-hint" id="email-hint">Must be a Gmail address (letters/numbers + @gmail.com).</div>
                 </div>
 
                 <div class="form-group full-width">
