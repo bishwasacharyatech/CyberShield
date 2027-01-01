@@ -1,3 +1,4 @@
+
 <?php
 require_once '../includes/config.php';
 requireAuth('user');
@@ -44,6 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $fileError = '';
         $storedName = null;
+        $fileMime = '';
         $uploadOk = true;
 
         if (!empty($_FILES['evidence']['name'])) {
@@ -51,6 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validation = validateUpload($file);
 
             if ($validation['ok']) {
+                $fileMime = $validation['mime'];
+
                 // Cryptographic random filename
                 $storedName = 'ev_' . bin2hex(random_bytes(16)) . '.' . $validation['ext'];
             } else {
@@ -93,12 +97,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 if ($storedName) {
                     $file = $_FILES['evidence'];
+
                     if (move_uploaded_file($file['tmp_name'], UPLOAD_DIR . $storedName)) {
                         $evidenceStmt = $db->prepare('
                             INSERT INTO evidence_files (report_id, uploaded_by, original_name, stored_name, file_type, file_size)
                             VALUES (?, ?, ?, ?, ?, ?)
                         ');
-                        $evidenceStmt->bind_param('iisssi', $reportId, $uid, $file['name'], $storedName, $validation['mime'], $file['size']);
+
+                        $evidenceStmt->bind_param(
+                            'iisssi',
+                            $reportId,
+                            $uid,
+                            $file['name'],
+                            $storedName,
+                            $fileMime,
+                            $file['size']
+                        );
+
                         if ($evidenceStmt->execute()) {
                             auditLog('UPLOAD', 'Evidence', "Evidence added to #{$ticketNo}", $reportId);
                         }
@@ -128,6 +143,7 @@ sidebar('user', 'report');
 <?php if ($success): ?>
     <div class="flash-ok"><?= $success ?></div>
 <?php endif; ?>
+
 <?php if ($error): ?>
     <div class="flash-er">⚠ <?= e($error) ?></div>
 <?php endif; ?>
@@ -311,6 +327,7 @@ sidebar('user', 'report');
         titleCount.textContent = titleInput.value.length;
         descCount.textContent = descInput.value.length;
     }
+
     titleInput.addEventListener('input', updateCounts);
     descInput.addEventListener('input', updateCounts);
     updateCounts();
@@ -322,10 +339,12 @@ sidebar('user', 'report');
 
     fileInput.addEventListener('change', () => {
         const f = fileInput.files[0];
+
         if (!f) {
             filePreview.style.display = 'none';
             return;
         }
+
         const kb = (f.size / 1024).toFixed(1);
         fileName.textContent = f.name;
         fileSize.textContent = `(${kb} KB)`;
@@ -334,6 +353,7 @@ sidebar('user', 'report');
 
     const form = document.getElementById('reportForm');
     const submitBtn = document.getElementById('submitBtn');
+
     form.addEventListener('submit', () => {
         submitBtn.disabled = true;
         submitBtn.textContent = '⏳ Submitting...';
